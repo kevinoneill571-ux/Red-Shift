@@ -16,7 +16,7 @@ Red-Shift processes equal numbers of input and output frames, preserving the tra
 
 The DSP uses Signalsmith Stretch with stereo-linked spectral processing and an overlapping analysis window. The plugin smooths automation and uses a short crossfade around unity and when the host bypasses processing. It adds no output limiter or saturation.
 
-The filters are 12 dB/octave Butterworth stages applied after pitch shifting. An engaged Low Cut at 0 Hz or High Cut at or above half the current sample rate passes the signal through. Filter controls and toggles can be automated and are saved with the Live Set.
+The filters are 12 dB/octave Butterworth stages applied after pitch shifting, from the shared [KobDSP](https://github.com/kevinoneill571-ux/KobDSP) library. Cutoff moves glide and switching a filter on or off crossfades, so neither clicks. An engaged Low Cut at 0 Hz passes the signal through; the High Cut fades itself out between 20 and 25 kHz and passes the signal through at 25 kHz. Filter controls and toggles can be automated and are saved with the Live Set.
 
 ## Build
 
