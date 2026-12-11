@@ -36,9 +36,31 @@ private:
         std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> toggleAttachment;
     };
 
+    class FormantControls final : public juce::Component, private juce::Timer
+    {
+    public:
+        FormantControls(RedShiftProcessor&, DialLook&);
+        ~FormantControls() override;
+        void paint(juce::Graphics&) override;
+        void resized() override;
+
+    private:
+        void timerCallback() override;
+        float formantPosition() const; // where the formants sit, in semitones from the original
+
+        std::atomic<float>* const pitch;
+        juce::Slider dial;
+        juce::TextButton toggle;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> shiftAttachment;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> toggleAttachment;
+        float shownPitch = 0.0f, shownShift = 0.0f;
+        bool shownOn = false;
+    };
+
     DialLook dialLook;
     juce::Slider pitchDial;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> pitchAttachment;
     CutControls lowCutControls;
     CutControls highCutControls;
+    FormantControls formantControls;
 };

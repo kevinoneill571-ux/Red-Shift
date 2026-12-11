@@ -47,6 +47,26 @@ juce::AudioProcessorValueTreeState::ParameterLayout makeParameters()
             "Low Cut On", false),
         std::make_unique<juce::AudioParameterBool>(juce::ParameterID{RedShiftProcessor::highCutEnabledID, 2},
             "High Cut On", false));
+    layout.add(
+        std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{RedShiftProcessor::formantID, 3},
+            "Formant", juce::NormalisableRange<float>{-redShift::formantRange, redShift::formantRange, 0.1f}, 0.0f,
+            juce::AudioParameterFloatAttributes{}.withLabel("st")
+                .withStringFromValueFunction([](float value, int maximumLength)
+                {
+                    const auto rounded = std::round(value * 10.0f) / 10.0f;
+                    const auto text = rounded == 0.0f ? juce::String("0 st")
+                        : (rounded > 0.0f ? "+" : "") + juce::String(rounded, 1) + " st";
+                    return maximumLength > 0 && text.length() > maximumLength
+                        ? text.upToFirstOccurrenceOf(" ", false, false).substring(0, maximumLength) : text;
+                })
+                .withValueFromStringFunction([](const juce::String& text)
+                {
+                    // Accept a typed Unicode minus as well as a hyphen.
+                    return text.replace(juce::String::fromUTF8("\xe2\x88\x92"), "-")
+                        .retainCharacters("+-.0123456789").getFloatValue();
+                })),
+        std::make_unique<juce::AudioParameterBool>(juce::ParameterID{RedShiftProcessor::formantEnabledID, 3},
+            "Formant On", false));
     return layout;
 }
 }
@@ -69,13 +89,20 @@ RedShiftProcessor::RedShiftProcessor()
       lowCut(parameters.getRawParameterValue(lowCutID)),
       highCut(parameters.getRawParameterValue(highCutID)),
       lowCutEnabled(parameters.getRawParameterValue(lowCutEnabledID)),
-      highCutEnabled(parameters.getRawParameterValue(highCutEnabledID))
+      highCutEnabled(parameters.getRawParameterValue(highCutEnabledID)),
+      formant(parameters.getRawParameterValue(formantID)),
+      formantEnabled(parameters.getRawParameterValue(formantEnabledID))
 {
+}
+
+redShift::Formant RedShiftProcessor::currentFormant() const
+{
+    return {formantEnabled->load(std::memory_order_relaxed) > 0.5f, formant->load(std::memory_order_relaxed)};
 }
 
 void RedShiftProcessor::prepareToPlay(double rate, int)
 {
-    engine.prepare(rate, getTotalNumOutputChannels(), pitch->load(std::memory_order_relaxed));
+    engine.prepare(rate, getTotalNumOutputChannels(), pitch->load(std::memory_order_relaxed), currentFormant());
     lowCutFilter.prepare(rate, getTotalNumOutputChannels());
     highCutFilter.prepare(rate, getTotalNumOutputChannels());
     cutsStarted = false;
@@ -86,7 +113,7 @@ void RedShiftProcessor::prepareToPlay(double rate, int)
 
 void RedShiftProcessor::reset()
 {
-    engine.reset(pitch->load(std::memory_order_relaxed));
+    engine.reset(pitch->load(std::memory_order_relaxed), currentFormant());
     cutsStarted = false;
 }
 
@@ -112,7 +139,7 @@ void RedShiftProcessor::render(juce::AudioBuffer<float>& buffer, bool bypassed)
     juce::ScopedNoDenormals noDenormals;
     const auto channels = getTotalNumOutputChannels();
     engine.process(buffer.getArrayOfWritePointers(), buffer.getNumSamples(),
-                   pitch->load(std::memory_order_relaxed), bypassed);
+                   pitch->load(std::memory_order_relaxed), bypassed, currentFormant());
     const bool lowOn = !bypassed && lowCutEnabled->load(std::memory_order_relaxed) > 0.5f;
     const bool highOn = !bypassed && highCutEnabled->load(std::memory_order_relaxed) > 0.5f;
     const double lowHz = lowCut->load(std::memory_order_relaxed);
@@ -144,7 +171,7 @@ void RedShiftProcessor::setStateInformation(const void* data, int size)
     {
         auto state = juce::ValueTree::fromXml(*xml);
         // Older sessions lack the new parameters. An unset value recalls the parameter default.
-        for (auto id : {lowCutID, highCutID, lowCutEnabledID, highCutEnabledID})
+        for (auto id : {lowCutID, highCutID, lowCutEnabledID, highCutEnabledID, formantID, formantEnabledID})
         {
             if (!state.getChildWithProperty("id", id).isValid())
                 state.appendChild(juce::ValueTree{"PARAM", {{"id", id}}}, nullptr);
