@@ -76,8 +76,9 @@ RedShiftProcessor::RedShiftProcessor()
 void RedShiftProcessor::prepareToPlay(double rate, int)
 {
     engine.prepare(rate, getTotalNumOutputChannels(), pitch->load(std::memory_order_relaxed));
-    lowCutFilter.prepare(rate);
-    highCutFilter.prepare(rate);
+    lowCutFilter.prepare(rate, getTotalNumOutputChannels());
+    highCutFilter.prepare(rate, getTotalNumOutputChannels());
+    cutsStarted = false;
     setLatencySamples(engine.latencySamples());
     // Allow room for the synthesis window to ring out in an offline render.
     tailSeconds = 2.0 * engine.latencySamples() / rate;
@@ -86,8 +87,7 @@ void RedShiftProcessor::prepareToPlay(double rate, int)
 void RedShiftProcessor::reset()
 {
     engine.reset(pitch->load(std::memory_order_relaxed));
-    lowCutFilter.reset();
-    highCutFilter.reset();
+    cutsStarted = false;
 }
 
 bool RedShiftProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
@@ -113,12 +113,18 @@ void RedShiftProcessor::render(juce::AudioBuffer<float>& buffer, bool bypassed)
     const auto channels = getTotalNumOutputChannels();
     engine.process(buffer.getArrayOfWritePointers(), buffer.getNumSamples(),
                    pitch->load(std::memory_order_relaxed), bypassed);
-    lowCutFilter.process(buffer.getArrayOfWritePointers(), buffer.getNumSamples(), channels,
-                         lowCut->load(std::memory_order_relaxed),
-                         !bypassed && lowCutEnabled->load(std::memory_order_relaxed) > 0.5f);
-    highCutFilter.process(buffer.getArrayOfWritePointers(), buffer.getNumSamples(), channels,
-                          highCut->load(std::memory_order_relaxed),
-                          !bypassed && highCutEnabled->load(std::memory_order_relaxed) > 0.5f);
+    const bool lowOn = !bypassed && lowCutEnabled->load(std::memory_order_relaxed) > 0.5f;
+    const bool highOn = !bypassed && highCutEnabled->load(std::memory_order_relaxed) > 0.5f;
+    const double lowHz = lowCut->load(std::memory_order_relaxed);
+    const double highHz = highCut->load(std::memory_order_relaxed);
+    if (!cutsStarted)
+    {
+        lowCutFilter.reset(lowOn, lowHz);
+        highCutFilter.reset(highOn, highHz);
+        cutsStarted = true;
+    }
+    lowCutFilter.process(buffer.getArrayOfWritePointers(), channels, buffer.getNumSamples(), lowOn, lowHz);
+    highCutFilter.process(buffer.getArrayOfWritePointers(), channels, buffer.getNumSamples(), highOn, highHz);
 }
 
 juce::AudioProcessorEditor* RedShiftProcessor::createEditor()

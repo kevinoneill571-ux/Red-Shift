@@ -15,6 +15,19 @@ FetchContent_Declare(signalsmith-stretch
     GIT_TAG 88061fd4eda56a2353c5d65c74aa3f4ccf76f9da)
 FetchContent_MakeAvailable(JUCE signalsmith-linear signalsmith-stretch)
 
+# KobDSP: shared header-only DSP (the Low Cut and High Cut). Uses -DKOBDSP_DIR=..., else a KobDSP
+# checkout next to this one (../KobDSP), else fetches it from GitHub.
+set(KOBDSP_DIR "" CACHE PATH "Local KobDSP checkout (optional)")
+if(NOT KOBDSP_DIR AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../KobDSP/CMakeLists.txt")
+    set(KOBDSP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../KobDSP")
+endif()
+if(KOBDSP_DIR)
+    add_subdirectory(${KOBDSP_DIR} KobDSP)
+else()
+    FetchContent_Declare(KobDSP GIT_REPOSITORY https://github.com/kevinoneill571-ux/KobDSP.git GIT_TAG main GIT_SHALLOW TRUE)
+    FetchContent_MakeAvailable(KobDSP)
+endif()
+
 set(plugin_formats VST3)
 if(APPLE)
     list(APPEND plugin_formats AU)
@@ -37,7 +50,7 @@ target_sources(RedShift PRIVATE Source/Processor.cpp Source/Editor.cpp)
 target_compile_definitions(RedShift PUBLIC
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(RedShift PRIVATE
-    juce::juce_audio_processors signalsmith-stretch
+    juce::juce_audio_processors signalsmith-stretch kobdsp::kobdsp
     PUBLIC juce::juce_recommended_config_flags)
 
 include(CTest)
@@ -48,5 +61,6 @@ if(BUILD_TESTING)
     add_test(NAME RedShiftDSP COMMAND RedShiftDSPTests)
     add_executable(RedShiftCutTests Tests/CutTests.cpp)
     target_include_directories(RedShiftCutTests PRIVATE Source)
+    target_link_libraries(RedShiftCutTests PRIVATE kobdsp::kobdsp)
     add_test(NAME RedShiftCuts COMMAND RedShiftCutTests)
 endif()

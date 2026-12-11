@@ -47,7 +47,8 @@ private:
     std::atomic<float>* const lowCutEnabled;
     std::atomic<float>* const highCutEnabled;
     redShift::PitchEngine engine;
-    redShift::CutFilter lowCutFilter{redShift::CutFilter::Mode::lowCut};
-    redShift::CutFilter highCutFilter{redShift::CutFilter::Mode::highCut};
+    kobdsp::CutFilter lowCutFilter = redShift::makeCutFilter(kobdsp::CutFilter::Type::lowCut);
+    kobdsp::CutFilter highCutFilter = redShift::makeCutFilter(kobdsp::CutFilter::Type::highCut);
+    bool cutsStarted = false; // the first block starts the cuts at their settings, without a glide
     double tailSeconds = 0.0;
 };
