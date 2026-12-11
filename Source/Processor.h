@@ -36,6 +36,8 @@ public:
     static constexpr auto highCutID = "highCut";
     static constexpr auto lowCutEnabledID = "lowCutEnabled";
     static constexpr auto highCutEnabledID = "highCutEnabled";
+    static constexpr auto formantID = "formant";
+    static constexpr auto formantEnabledID = "formantEnabled";
     static juce::String frequencyText(float hz);
     juce::AudioProcessorValueTreeState parameters;
 
@@ -46,6 +48,9 @@ private:
     std::atomic<float>* const highCut;
     std::atomic<float>* const lowCutEnabled;
     std::atomic<float>* const highCutEnabled;
+    std::atomic<float>* const formant;
+    std::atomic<float>* const formantEnabled;
+    redShift::Formant currentFormant() const;
     redShift::PitchEngine engine;
     kobdsp::CutFilter lowCutFilter = redShift::makeCutFilter(kobdsp::CutFilter::Type::lowCut);
     kobdsp::CutFilter highCutFilter = redShift::makeCutFilter(kobdsp::CutFilter::Type::highCut);
