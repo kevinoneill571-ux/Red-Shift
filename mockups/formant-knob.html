@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Red-Shift — Formant knob mockup</title>
+<style>
+  :root { --hl:#fff7f7; --pale:#f9eeee; --muted:#c7afb3; --line:#62313a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#1b1416; color:var(--pale); font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;
+         display:flex; flex-direction:column; align-items:center; padding:24px 16px 40px; gap:18px; }
+  .chooser { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  .chooser button { background:#37171d; color:var(--muted); border:1px solid #763942; border-radius:8px;
+         padding:8px 14px; font-size:13px; cursor:pointer; }
+  .chooser button.on { background:#9d3746; color:var(--hl); }
+  .note { max-width:560px; font-size:13px; line-height:1.5; color:var(--muted); text-align:center; margin:0; }
+  .note b { color:var(--pale); }
+
+  .win { position:relative; width:396px; height:720px; background:#090608; border-radius:6px;
+         box-shadow:0 20px 50px rgba(0,0,0,.6); user-select:none; }
+  .panel { position:absolute; inset:10px; border-radius:17px; border:1px solid var(--line);
+           background:linear-gradient(180deg,#46141d 0%,#251015 55%,#110b0d 100%); }
+  .abs { position:absolute; }
+  .rule { position:absolute; left:30px; width:336px; height:1px; background:var(--line); }
+  .card { position:absolute; background:#160c0f; border:1px solid var(--line); border-radius:10px; }
+  .card.new { box-shadow:0 0 0 2px rgba(255,247,247,.0); }
+  .card h3 { position:absolute; left:12px; top:10px; margin:0; font-size:14px; line-height:25px; font-weight:700; }
+  .toggle { position:absolute; right:12px; top:11px; width:43px; height:22px; border-radius:4px; border:none;
+            font-size:12px; cursor:pointer; background:#37171d; color:var(--muted); }
+  .toggle.on { background:#9d3746; color:var(--hl); }
+  .dialwrap { position:absolute; }
+  .dialwrap canvas { display:block; cursor:ns-resize; }
+  .readout { margin:0 auto; background:#13090b; border:1px solid #763942; color:var(--hl);
+             font-size:14px; display:flex; align-items:center; justify-content:center; }
+  .small { font-size:12px; color:var(--muted); }
+  .newtag { position:absolute; left:84px; top:14px; font-size:10px; letter-spacing:.08em; font-weight:700;
+            color:#090608; background:var(--hl); border-radius:3px; padding:1px 5px; }
+  .hint { position:absolute; font-size:12px; color:var(--muted); line-height:1.35; }
+  .hint b { color:var(--pale); font-weight:600; }
+</style>
+</head>
+<body>
+
+<div class="chooser" id="chooser">
+  <button data-v="shift" class="on">Option A · Formant shift (±12 st)</button>
+  <button data-v="amount">Option B · Formant keep (0–100%)</button>
+</div>
+<p class="note" id="note"></p>
+
+<div class="win">
+  <div class="panel"></div>
+
+  <!-- header (unchanged) -->
+  <div class="abs" style="left:30px;top:32px;width:22px;height:3px;border-radius:1.5px;background:var(--hl)"></div>
+  <div class="abs" style="left:29px;top:42px;font-size:34px;font-weight:700;line-height:39px">Red-Shift</div>
+  <div class="abs small" style="left:31px;top:82px;font-size:14px;line-height:21px">Tempo-preserving pitch shifter</div>
+  <div class="rule" style="top:117px"></div>
+
+  <!-- pitch dial (unchanged) -->
+  <div class="dialwrap" id="pitchWrap" style="left:72px;top:126px;width:252px;height:202px"></div>
+  <div class="abs small" style="left:80px;top:262px;width:42px;text-align:center">−24</div>
+  <div class="abs small" style="left:274px;top:262px;width:42px;text-align:center">+24</div>
+  <div class="rule" style="top:342px"></div>
+
+  <!-- NEW formant card -->
+  <div class="card new" style="left:30px;top:355px;width:336px;height:150px">
+    <h3>Formant</h3><span class="newtag">NEW</span>
+    <button class="toggle on" id="formantToggle">ON</button>
+    <div class="dialwrap" id="formantWrap" style="left:13px;top:35px;width:136px;height:107px"></div>
+    <svg id="env" class="abs" style="left:160px;top:42px" width="162" height="70"></svg>
+    <div class="hint" id="formantHint" style="left:160px;top:116px;width:166px"></div>
+  </div>
+
+  <!-- filter cards (moved down 162 px) -->
+  <div class="card" style="left:30px;top:517px;width:162px;height:153px">
+    <h3>Low Cut</h3><button class="toggle" data-cut="low">OFF</button>
+    <div class="dialwrap" id="lowWrap" style="left:13px;top:35px;width:136px;height:110px"></div>
+  </div>
+  <div class="card" style="left:204px;top:517px;width:162px;height:153px">
+    <h3>High Cut</h3><button class="toggle" data-cut="high">OFF</button>
+    <div class="dialwrap" id="highWrap" style="left:13px;top:35px;width:136px;height:110px"></div>
+  </div>
+
+  <div class="abs small" style="left:30px;top:679px;width:336px;text-align:center">Double-click a dial to reset</div>
+</div>
+
+<p class="note">Window grows from 396×560 to 396×720. Everything else stays where it is; the filter cards move down to make room.
+Drag dials vertically, double-click to reset — the little graph shows where the voice's formant peaks land (dashed = original).</p>
+
+<script>
+const HL='#fff7f7', PALE='#f9eeee';
+const START=Math.PI*1.25, END=Math.PI*2.75;
+const polar=(cx,cy,r,a)=>[cx+Math.sin(a)*r, cy-Math.cos(a)*r];
+
+function makeDial(wrap, o){
+  const W=wrap.clientWidth, H=wrap.clientHeight, tb=o.textH;
+  const dpr=window.devicePixelRatio||1;
+  const c=document.createElement('canvas'); c.width=W*dpr; c.height=(H-tb)*dpr;
+  c.style.width=W+'px'; c.style.height=(H-tb)+'px';
+  const ro=document.createElement('div'); ro.className='readout';
+  ro.style.width='90px'; ro.style.height=(tb)+'px'; if(o.big) ro.style.fontSize='16px';
+  wrap.append(c,ro);
+  const d={...o, c, ro, alpha:1,
+    set(v){ d.value=Math.min(d.max,Math.max(d.min,v)); d.draw(); o.onChange&&o.onChange(d.value); },
+    pos(){ return o.toPos ? o.toPos(d.value) : (d.value-d.min)/(d.max-d.min); },
+    draw(){
+      const g=c.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
+      g.globalAlpha=d.alpha; ro.style.opacity=d.alpha;
+      const w=W, h=H-tb, cx=w/2, cy=h/2, r=Math.min(w,h)*0.395;
+      const neutral=o.bipolar?(START+END)/2:START, ang=START+d.pos()*(END-START);
+      const arc=(a0,a1,col)=>{ if(a1-a0<.001)return; g.beginPath(); g.arc(cx,cy,r,a0-Math.PI/2,a1-Math.PI/2);
+        g.strokeStyle=col; g.lineWidth=4; g.lineCap='round'; g.stroke(); };
+      arc(START,END,'#9c3948'); arc(Math.min(neutral,ang),Math.max(neutral,ang),HL);
+      const n=o.ticks;
+      for(let i=0;i<=n;i++){ const t=START+i/n*(END-START), major=i%4==0, unity=o.bipolar&&i==n/2;
+        const len=o.big&&major?13:10; g.strokeStyle=unity?HL:major?'#e0aeb6':'#a05b64'; g.lineWidth=major?1.4:1;
+        const [x1,y1]=polar(cx,cy,r+7,t),[x2,y2]=polar(cx,cy,r+len,t); g.beginPath(); g.moveTo(x1,y1); g.lineTo(x2,y2); g.stroke(); }
+      const kr=r-13;
+      g.fillStyle='rgba(0,0,0,.55)'; g.beginPath(); g.arc(cx,cy+4,kr+3,0,7); g.fill();
+      const gr=g.createLinearGradient(0,cy-kr,0,cy+kr); gr.addColorStop(0,'#863341'); gr.addColorStop(1,'#21080e');
+      g.fillStyle=gr; g.beginPath(); g.arc(cx,cy,kr,0,7); g.fill();
+      g.strokeStyle='#b85a66'; g.lineWidth=1; g.beginPath(); g.arc(cx,cy,kr,0,7); g.stroke();
+      g.strokeStyle='#60202c'; g.beginPath(); g.arc(cx,cy,kr-5,0,7); g.stroke();
+      const [px,py]=polar(cx,cy,r-(o.big?26:20),ang); g.fillStyle=HL; g.beginPath(); g.arc(px,py,3,0,7); g.fill();
+      if(o.label){ g.fillStyle=PALE; g.font='bold 12px -apple-system,Helvetica,Arial'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(o.label,cx,cy); }
+      ro.textContent=o.fmt(d.value);
+    }};
+  let y0,p0;
+  c.addEventListener('pointerdown',e=>{y0=e.clientY;p0=d.pos();c.setPointerCapture(e.pointerId);});
+  c.addEventListener('pointermove',e=>{ if(y0==null)return; const p=Math.min(1,Math.max(0,p0+(y0-e.clientY)/220));
+    d.set(o.fromPos?o.fromPos(p):d.min+p*(d.max-d.min)); });
+  c.addEventListener('pointerup',()=>y0=null);
+  c.addEventListener('dblclick',()=>d.set(o.def));
+  d.value=o.def; d.draw(); return d;
+}
+
+// Hz mapping for filter dials (log-ish feel)
+const logMap=(lo,hi)=>({toPos:v=>Math.log((v+20)/(lo+20))/Math.log((hi+20)/(lo+20)), fromPos:p=>(lo+20)*Math.pow((hi+20)/(lo+20),p)-20});
+const fmtHz=v=>v>=1000?(v/1000).toFixed(v>=10000?1:2)+' kHz':Math.round(v)+' Hz';
+
+let variant='shift';
+const state={pitch:0, shift:0, amount:100, formantOn:true};
+
+const pitch=makeDial(document.getElementById('pitchWrap'),{min:-24,max:24,def:0,ticks:16,bipolar:true,big:true,label:'PITCH',textH:28,
+  fromPos:p=>Math.round(-24+p*48), fmt:v=>(v>0?'+':'')+v+' st', onChange:v=>{state.pitch=v;update();}});
+const cuts={
+  low: makeDial(document.getElementById('lowWrap'),{min:0,max:1000,def:80,ticks:8,textH:23,...logMap(0,1000),fmt:fmtHz}),
+  high:makeDial(document.getElementById('highWrap'),{min:1000,max:25000,def:12000,ticks:8,textH:23,...logMap(1000,25000),fmt:fmtHz})};
+Object.values(cuts).forEach(d=>{d.alpha=.68;d.draw();});
+document.querySelectorAll('[data-cut]').forEach(b=>b.onclick=()=>{const on=b.classList.toggle('on');b.textContent=on?'ON':'OFF';
+  const d=cuts[b.dataset.cut]; d.alpha=on?1:.68; d.draw();});
+
+const fWrap=document.getElementById('formantWrap');
+let formant;
+function buildFormant(){
+  fWrap.innerHTML='';
+  if(variant==='shift'){
+    formant=makeDial(fWrap,{min:-12,max:12,def:0,ticks:8,bipolar:true,textH:23,
+      fromPos:p=>Math.round((-12+p*24)*2)/2, fmt:v=>(v>0?'+':'')+v+' st', onChange:v=>{state.shift=v;update();}});
+    formant.set(state.shift);
+  } else {
+    formant=makeDial(fWrap,{min:0,max:100,def:100,ticks:8,textH:23,
+      fromPos:p=>Math.round(p*100), fmt:v=>v+' %', onChange:v=>{state.amount=v;update();}});
+    formant.set(state.amount);
+  }
+}
+
+const tog=document.getElementById('formantToggle');
+tog.onclick=()=>{state.formantOn=!state.formantOn;update();};
+
+// formant envelope graph
+const svg=document.getElementById('env'), GW=162, GH=70;
+const F=[500,1500,2600], fx=f=>(Math.log(f/100)/Math.log(6000/100))*GW;
+function envPath(ratio){
+  let d='';
+  for(let x=0;x<=GW;x+=2){ const f=100*Math.pow(60,x/GW); let y=0;
+    F.forEach((c,i)=>{const lf=Math.log2(f/(c*ratio)); y+=[1,.75,.5][i]*Math.exp(-lf*lf/0.06);});
+    d+=(x?'L':'M')+x+','+(GH-8-Math.min(1,y)*(GH-16)).toFixed(1); }
+  return d;
+}
+function ratio(){
+  if(variant==='shift') return state.formantOn?Math.pow(2,state.shift/12):Math.pow(2,state.pitch/12);
+  return Math.pow(2,state.pitch*(1-state.amount/100)/12);
+}
+function update(){
+  const on = variant==='amount' || state.formantOn;
+  tog.style.display = variant==='shift'?'':'none';
+  tog.classList.toggle('on',state.formantOn); tog.textContent=state.formantOn?'ON':'OFF';
+  if(formant){ formant.alpha = on?1:.68; formant.draw(); }
+  svg.innerHTML=`<rect x="0" y="0" width="${GW}" height="${GH}" rx="5" fill="#13090b" stroke="#3a1a20"/>
+    <path d="${envPath(1)}" fill="none" stroke="#a05b64" stroke-dasharray="3 3" stroke-width="1"/>
+    <path d="${envPath(ratio())}" fill="none" stroke="${HL}" stroke-width="1.6"/>
+    <text x="5" y="${GH-2}" fill="#a05b64" font-size="8">100 Hz</text>
+    <text x="${GW-4}" y="${GH-2}" fill="#a05b64" font-size="8" text-anchor="end">6 kHz</text>`;
+  const st=12*Math.log2(ratio()), word=Math.abs(st)<.25?'<b>Natural voice</b>':st>0?'<b>Smaller / brighter</b>':'<b>Bigger / darker</b>';
+  let why;
+  if(variant==='shift') why = state.formantOn ? (state.shift==0?'formants held in place':'formants '+(state.shift>0?'+':'')+state.shift+' st') : 'off: formants ride the pitch';
+  else why = state.amount+'% of original kept';
+  document.getElementById('formantHint').innerHTML=word+' · '+why;
+}
+
+const notes={
+ shift:'<b>Option A — Formant shift.</b> ON holds the voice\'s character in place while the pitch moves (no chipmunk). The knob then moves the formants on their own, ±12 st, centre = natural. OFF = today\'s sound, formants follow the pitch.',
+ amount:'<b>Option B — Formant keep.</b> One knob, no switch. 100% = voice keeps its natural character at any pitch; 0% = formants follow the pitch (today\'s sound); in between blends.'
+};
+document.querySelectorAll('#chooser button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#chooser button').forEach(x=>x.classList.toggle('on',x===b));
+  variant=b.dataset.v; document.getElementById('note').innerHTML=notes[variant]; buildFormant(); update();
+});
+document.getElementById('note').innerHTML=notes.shift;
+buildFormant(); update();
+</script>
+</body>
+</html>
